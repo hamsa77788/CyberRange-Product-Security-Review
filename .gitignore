@@ -1,0 +1,23 @@
+
+# Python cache files
+__pycache__/
+*.py[cod]
+
+# Virtual environments
+.venv/
+venv/
+
+# Pytest cache
+.pytest_cache/
+
+# Environment variables and secrets
+.env
+.env.*
+
+# Keep example environment templates
+!.env.example
+
+# Local databases
+instance/*.db
+instance/*.sqlite
+instance/*.sqlite3
