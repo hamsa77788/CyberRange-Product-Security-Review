@@ -200,9 +200,14 @@ def submit(challenge_id):
     conn.execute("INSERT INTO submissions(user_id,team_id,challenge_id,submitted_flag,is_correct) VALUES(?,?,?,?,?)",
                  (session["user_id"],team["id"],challenge_id,flag[:250],int(correct)))
     if correct:
-        conn.execute("INSERT INTO solves(team_id,challenge_id,points_awarded) VALUES(?,?,?)",
-                     (team["id"],challenge_id,c["points"]))
-        flash("Correct flag! Points added.")
+        already=conn.execute("SELECT 1 FROM solves WHERE team_id=? AND challenge_id=?",
+                             (team["id"],challenge_id)).fetchone()
+        if already:
+            flash("Your team already solved this challenge.")
+        else:
+            conn.execute("INSERT INTO solves(team_id,challenge_id,points_awarded) VALUES(?,?,?)",
+                         (team["id"],challenge_id,c["points"]))
+            flash("Correct flag! Points added.")
     else: flash("Incorrect flag.")
     conn.commit()
     return redirect(f"/challenge/{challenge_id}")
