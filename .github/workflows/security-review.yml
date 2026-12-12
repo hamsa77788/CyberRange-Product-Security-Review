@@ -17,12 +17,21 @@ jobs:
     name: Review changed application code
     if: github.event.action != 'labeled' || github.event.label.name == 'run-security-review'
     runs-on: ubuntu-latest
+
     steps:
+      - name: Check out security agent from base branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.base_ref }}
+          path: security-agent-source
+          fetch-depth: 0
+          persist-credentials: false
+
       - name: Check out PR head
         uses: actions/checkout@v4
         with:
-          # The pull-request head ref works for same-repository and fork PRs.
           ref: refs/pull/${{ github.event.pull_request.number }}/head
+          path: pr
           fetch-depth: 0
           persist-credentials: false
 
@@ -31,30 +40,34 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: requirements-agent.txt
+          cache-dependency-path: security-agent-source/requirements-agent.txt
 
       - name: Install security agent dependencies
-        run: python -m pip install --upgrade pip && python -m pip install -r requirements-agent.txt
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r security-agent-source/requirements-agent.txt
 
       - name: Run security review
-        run: >-
-          python -m security_agent.main
-          --repo .
-          --base "origin/${{ github.base_ref }}"
-          --head HEAD
-          --output-dir security_reports
-          --exclude "security_agent/**"
-          --exclude "agent_tests/**"
-          --exclude "security_reports/**"
-          --exclude ".github/**"
-          --fail-on-incomplete
+        env:
+          PYTHONPATH: ${{ github.workspace }}/security-agent-source
+        run: |
+          python -m security_agent.main \
+            --repo pr \
+            --base "origin/${{ github.base_ref }}" \
+            --head HEAD \
+            --output-dir pr/security_reports \
+            --exclude "security_agent/**" \
+            --exclude "agent_tests/**" \
+            --exclude "security_reports/**" \
+            --exclude ".github/**" \
+            --fail-on-incomplete
 
       - name: Add Markdown report to job summary
         if: always()
         shell: bash
         run: |
-          if [ -f security_reports/security_review.md ]; then
-            cat security_reports/security_review.md >> "$GITHUB_STEP_SUMMARY"
+          if [ -f pr/security_reports/security_review.md ]; then
+            cat pr/security_reports/security_review.md >> "$GITHUB_STEP_SUMMARY"
           else
             echo "Security report was not generated. Check the preceding workflow logs." >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -64,6 +77,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: cyberrange-security-review
-          path: security_reports/
+          path: pr/security_reports/
           if-no-files-found: warn
           retention-days: 14
