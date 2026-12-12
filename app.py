@@ -106,6 +106,13 @@ def role_required(*roles):
         return wrapper
     return deco
 
+def can_see_unpublished():
+    uid = session.get("user_id")
+    if not uid:
+        return False
+    row = db().execute("SELECT role FROM users WHERE id=?", (uid,)).fetchone()
+    return bool(row) and row["role"] in ("admin", "author")
+
 @app.before_request
 def initialize():
     setup()
@@ -171,7 +178,9 @@ def dashboard():
 def competition(cid):
     comp=db().execute("SELECT * FROM competitions WHERE id=?",(cid,)).fetchone()
     if not comp: abort(404)
-    rows=db().execute("SELECT * FROM challenges WHERE competition_id=?",(cid,)).fetchall()
+    sql="SELECT * FROM challenges WHERE competition_id=?"
+    if not can_see_unpublished(): sql+=" AND is_published=1"
+    rows=db().execute(sql,(cid,)).fetchall()
     body=f"<h1>{comp['name']}</h1><p>{comp['description']}</p>"
     for c in rows:
         body+=f"<div class=card><h3>{c['title']}</h3><p>{c['category']} · {c['points']} points</p><p>{c['description']}</p><a href=/challenge/{c['id']}>Open challenge</a></div>"
@@ -182,6 +191,7 @@ def competition(cid):
 def challenge(challenge_id):
     c=db().execute("SELECT * FROM challenges WHERE id=?",(challenge_id,)).fetchone()
     if not c: abort(404)
+    if not c["is_published"] and not can_see_unpublished(): abort(404)
     return page("""<h1>{{c.title}}</h1><p>{{c.category}} · {{c.points}} points</p>
       <div class=card>{{c.description|safe}}</div>
       <details><summary>Hint</summary><p>{{c.hint}}</p></details>
@@ -193,6 +203,7 @@ def challenge(challenge_id):
 def submit(challenge_id):
     conn=db(); c=conn.execute("SELECT * FROM challenges WHERE id=?",(challenge_id,)).fetchone()
     if not c: abort(404)
+    if not c["is_published"] and not can_see_unpublished(): abort(404)
     team=conn.execute("SELECT t.* FROM teams t JOIN members m ON m.team_id=t.id WHERE m.user_id=? LIMIT 1",(session["user_id"],)).fetchone()
     if not team: flash("Join a team first."); return redirect(f"/challenge/{challenge_id}")
     flag=request.form.get("flag","").strip()
