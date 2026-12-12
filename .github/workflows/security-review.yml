@@ -1,0 +1,68 @@
+name: CyberRange Security Review
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  security-review:
+    name: Review changed application code
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out PR head
+        uses: actions/checkout@v4
+        with:
+          # The pull-request head ref works for same-repository and fork PRs.
+          ref: refs/pull/${{ github.event.pull_request.number }}/head
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-agent.txt
+
+      - name: Install security agent dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -r requirements-agent.txt
+
+      - name: Run security review
+        run: >-
+          python -m security_agent.main
+          --repo .
+          --base "origin/${{ github.base_ref }}"
+          --head HEAD
+          --output-dir security_reports
+          --exclude "security_agent/**"
+          --exclude "agent_tests/**"
+          --exclude "security_reports/**"
+          --exclude ".github/**"
+          --fail-on-incomplete
+
+      - name: Add Markdown report to job summary
+        if: always()
+        shell: bash
+        run: |
+          if [ -f security_reports/security_review.md ]; then
+            cat security_reports/security_review.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Security report was not generated. Check the preceding workflow logs." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload security reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cyberrange-security-review
+          path: security_reports/
+          if-no-files-found: warn
+          retention-days: 14
