@@ -3,7 +3,7 @@ name: CyberRange Security Review
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
 
 permissions:
   contents: read
@@ -15,6 +15,7 @@ concurrency:
 jobs:
   security-review:
     name: Review changed application code
+    if: github.event.action != 'labeled' || github.event.label.name == 'run-security-review'
     runs-on: ubuntu-latest
     steps:
       - name: Check out PR head
