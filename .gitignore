@@ -21,3 +21,4 @@ venv/
 instance/*.db
 instance/*.sqlite
 instance/*.sqlite3
+!.env.agent.example

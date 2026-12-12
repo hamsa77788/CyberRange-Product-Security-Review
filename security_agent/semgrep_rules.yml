@@ -1,0 +1,244 @@
+# Local Semgrep rules for the CyberRange Security Review Agent.
+# They are bundled so the agent works offline (no Semgrep registry / login needed).
+# The `category` metadata value is used by analyzer.py to classify alerts.
+rules:
+  - id: cr-sql-injection-formatted-query
+    languages: [python]
+    severity: ERROR
+    message: >-
+      SQL query is built with string formatting/concatenation and passed to execute().
+      Use parameterized queries (placeholders) instead.
+    metadata:
+      category: sql_injection
+      cwe: ["CWE-89: Improper Neutralization of Special Elements used in an SQL Command"]
+      confidence: HIGH
+    pattern-either:
+      - pattern: $DB.execute(f"...{$X}...", ...)
+      - pattern: $DB.execute("..." % $X, ...)
+      - pattern: $DB.execute("..." + $X, ...)
+      - pattern: $DB.execute("...".format(...), ...)
+      - pattern: $DB.executescript(f"...{$X}...")
+
+  - id: cr-sql-injection-request-to-execute
+    languages: [python]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Request data flows into a SQL execute() call (taint analysis). Verify the query is parameterized.
+    metadata:
+      category: sql_injection
+      cwe: ["CWE-89: Improper Neutralization of Special Elements used in an SQL Command"]
+      confidence: MEDIUM
+    pattern-sources:
+      - pattern: request.args.get(...)
+      - pattern: request.args[...]
+      - pattern: request.form.get(...)
+      - pattern: request.form[...]
+      - pattern: request.values.get(...)
+      - pattern: request.get_json(...)
+      - pattern: request.json
+      - pattern: request.cookies.get(...)
+      - pattern: request.headers.get(...)
+    pattern-sinks:
+      - patterns:
+          - pattern: $DB.execute($Q, ...)
+          - focus-metavariable: $Q
+      - patterns:
+          - pattern: $DB.executescript($Q)
+          - focus-metavariable: $Q
+    pattern-sanitizers:
+      - pattern: int(...)
+
+  - id: cr-command-injection-shell
+    languages: [python]
+    severity: ERROR
+    message: >-
+      OS command executed through a shell with a non-constant command string.
+      Use subprocess with an argument list and shell=False.
+    metadata:
+      category: command_injection
+      cwe: ["CWE-78: Improper Neutralization of Special Elements used in an OS Command"]
+      confidence: HIGH
+    pattern-either:
+      - pattern: subprocess.$F($CMD, ..., shell=True, ...)
+      - pattern: os.system($CMD)
+      - pattern: os.popen($CMD, ...)
+    pattern-not-regex: (os\.system|os\.popen|shell=True)\s*\(?\s*["'][^"'{}%]*["']\s*[,)]
+
+  - id: cr-code-injection-eval-exec
+    languages: [python]
+    severity: ERROR
+    message: eval()/exec() called with a non-constant argument allows arbitrary code execution.
+    metadata:
+      category: code_injection
+      cwe: ["CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code"]
+      confidence: HIGH
+    patterns:
+      - pattern-either:
+          - pattern: eval($X)
+          - pattern: exec($X)
+      - pattern-not: eval("...")
+      - pattern-not: exec("...")
+
+  - id: cr-insecure-deserialization-pickle
+    languages: [python]
+    severity: ERROR
+    message: Deserializing data with pickle/marshal can execute arbitrary code. Use JSON for untrusted data.
+    metadata:
+      category: insecure_deserialization
+      cwe: ["CWE-502: Deserialization of Untrusted Data"]
+      confidence: MEDIUM
+    pattern-either:
+      - pattern: pickle.loads(...)
+      - pattern: pickle.load(...)
+      - pattern: marshal.loads(...)
+
+  - id: cr-insecure-deserialization-yaml
+    languages: [python]
+    severity: ERROR
+    message: yaml.load() without a safe loader can construct arbitrary objects. Use yaml.safe_load().
+    metadata:
+      category: insecure_deserialization
+      cwe: ["CWE-502: Deserialization of Untrusted Data"]
+      confidence: HIGH
+    patterns:
+      - pattern: yaml.load(...)
+      - pattern-not: yaml.load(..., Loader=yaml.SafeLoader, ...)
+      - pattern-not: yaml.load(..., Loader=SafeLoader, ...)
+
+  - id: cr-hardcoded-flask-secret-key
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Flask SECRET_KEY / secret_key is hardcoded in source code. Anyone with the code can forge session cookies.
+      Load it from an environment variable or a secrets manager.
+    metadata:
+      category: hardcoded_secret
+      cwe: ["CWE-798: Use of Hard-coded Credentials"]
+      confidence: HIGH
+    pattern-either:
+      - pattern: $APP.secret_key = "..."
+      - pattern: $APP.config["SECRET_KEY"] = "..."
+      - pattern: $APP.config.update(..., SECRET_KEY="...", ...)
+
+  - id: cr-flask-debug-enabled
+    languages: [python]
+    severity: ERROR
+    message: Flask app started with debug=True. The Werkzeug debugger allows code execution and leaks internals.
+    metadata:
+      category: debug_mode
+      cwe: ["CWE-489: Active Debug Code"]
+      confidence: HIGH
+    pattern: $APP.run(..., debug=True, ...)
+
+  - id: cr-weak-hash-md5-sha1
+    languages: [python]
+    severity: WARNING
+    message: MD5/SHA-1 are weak hashes. Do not use them for passwords, tokens or flags; use bcrypt/argon2/scrypt (passwords) or SHA-256+.
+    metadata:
+      category: weak_crypto
+      cwe: ["CWE-327: Use of a Broken or Risky Cryptographic Algorithm"]
+      confidence: HIGH
+    pattern-either:
+      - pattern: hashlib.md5(...)
+      - pattern: hashlib.sha1(...)
+
+  - id: cr-path-traversal-request-to-file
+    languages: [python]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Request-controlled value reaches a file system API (taint analysis). Sanitize with secure_filename()
+      and verify the resolved path stays inside the intended directory.
+    metadata:
+      category: path_traversal
+      cwe: ["CWE-22: Improper Limitation of a Pathname to a Restricted Directory ('Path Traversal')"]
+      confidence: MEDIUM
+    pattern-sources:
+      - pattern: request.args.get(...)
+      - pattern: request.args[...]
+      - pattern: request.form.get(...)
+      - pattern: request.form[...]
+      - pattern: request.values.get(...)
+      - pattern: request.files[...].filename
+      - pattern: request.json
+      - pattern: request.get_json(...)
+    pattern-sinks:
+      - patterns:
+          - pattern: open($P, ...)
+          - focus-metavariable: $P
+      - patterns:
+          - pattern: send_file($P, ...)
+          - focus-metavariable: $P
+      - patterns:
+          - pattern: os.remove($P)
+          - focus-metavariable: $P
+      - patterns:
+          - pattern: os.path.join(..., $P)
+          - focus-metavariable: $P
+      - patterns:
+          - pattern: $F.save($P)
+          - focus-metavariable: $P
+    pattern-sanitizers:
+      - pattern: secure_filename(...)
+      - pattern: safe_join(...)
+
+  - id: cr-template-injection-render-template-string
+    languages: [python]
+    severity: ERROR
+    message: render_template_string() with a non-constant template allows server-side template injection (SSTI).
+    metadata:
+      category: template_injection
+      cwe: ["CWE-1336: Improper Neutralization of Special Elements Used in a Template Engine"]
+      confidence: HIGH
+    patterns:
+      - pattern: render_template_string($T, ...)
+      - pattern-not: render_template_string("...", ...)
+
+  - id: cr-open-redirect-request-to-redirect
+    languages: [python]
+    severity: WARNING
+    mode: taint
+    message: Request-controlled URL reaches redirect() (open redirect). Validate against an allow-list of local paths.
+    metadata:
+      category: open_redirect
+      cwe: ["CWE-601: URL Redirection to Untrusted Site ('Open Redirect')"]
+      confidence: MEDIUM
+    pattern-sources:
+      - pattern: request.args.get(...)
+      - pattern: request.args[...]
+      - pattern: request.form.get(...)
+      - pattern: request.values.get(...)
+    pattern-sinks:
+      - patterns:
+          - pattern: redirect($URL, ...)
+          - focus-metavariable: $URL
+    pattern-sanitizers:
+      - pattern: url_for(...)
+
+  - id: cr-xss-markup-non-constant
+    languages: [python]
+    severity: WARNING
+    message: Markup()/mark_safe() on a non-constant value disables escaping and can cause XSS.
+    metadata:
+      category: xss
+      cwe: ["CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"]
+      confidence: MEDIUM
+    patterns:
+      - pattern-either:
+          - pattern: Markup($X)
+          - pattern: markupsafe.Markup($X)
+          - pattern: mark_safe($X)
+      - pattern-not: Markup("...")
+      - pattern-not: markupsafe.Markup("...")
+      - pattern-not: mark_safe("...")
+
+  - id: cr-tls-verification-disabled
+    languages: [python]
+    severity: WARNING
+    message: TLS certificate verification is disabled (verify=False).
+    metadata:
+      category: tls_verification_disabled
+      cwe: ["CWE-295: Improper Certificate Validation"]
+      confidence: HIGH
+    pattern: requests.$F(..., verify=False, ...)

@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "description": "Human-approved false positives. The agent only READS this file and never edits it. See docs/security-agent/README.md, section 'False-positive approval process'.",
+  "required_fields_per_entry": ["id", "scanner", "rule_id", "file", "signature", "reason", "approved_by", "approved_on"],
+  "optional_fields_per_entry": ["review_reference", "status"],
+  "matching_rule": "An alert is suppressed only if scanner, rule_id, file (exact path) AND signature (hash of the flagged code) all match. Changing the flagged line changes the signature and re-enables the alert.",
+  "false_positives": []
+}

@@ -1,0 +1,631 @@
+{
+  "report_version": "2.0",
+  "generated_at": "2026-12-11T18:46:21Z",
+  "agent": {
+    "name": "CyberRange Security Review Agent",
+    "version": "2.0.0",
+    "analysis_method": "rule-based contextual analysis (no LLM)",
+    "uses_llm": false
+  },
+  "review": {
+    "mode": "revisions",
+    "description": "Git revisions main...HEAD",
+    "base": "main",
+    "head": "HEAD",
+    "base_sha": "3f87b20d28d7ffe8de77cadfb5ad2653ccf7e73f",
+    "head_sha": "9dbf3fc7a142785ed1fcdf41cbf2be46872125d4",
+    "files": [
+      {
+        "path": "app.py",
+        "status": "modified",
+        "old_path": null,
+        "is_binary": false,
+        "added_line_count": 9,
+        "removed_line_count": 0,
+        "changed_line_ranges": [
+          "6-14"
+        ]
+      }
+    ],
+    "human_review_required": true
+  },
+  "summary": {
+    "changed_files": 1,
+    "scannable_files": 1,
+    "raw_scanner_alerts": 8,
+    "alerts_outside_changed_lines": 0,
+    "findings_total": 4,
+    "findings_by_severity": {
+      "Critical": 1,
+      "High": 1,
+      "Medium": 1,
+      "Low": 0,
+      "Informational": 1
+    },
+    "findings_by_validation_status": {
+      "likely_actionable": 2,
+      "uncertain": 1,
+      "likely_false_positive": 1
+    },
+    "suppressed_false_positives": 0,
+    "scan_status": "complete",
+    "human_review_status": "Pending human review"
+  },
+  "changed_files": [
+    {
+      "path": "app.py",
+      "status": "modified",
+      "old_path": null,
+      "is_binary": false,
+      "added_line_count": 9,
+      "removed_line_count": 0,
+      "changed_line_ranges": [
+        "6-14"
+      ]
+    }
+  ],
+  "scanners": [
+    {
+      "name": "bandit",
+      "status": "completed",
+      "version": "1.9.4",
+      "command": "/home/claude/venv/bin/bandit -f json -q app.py",
+      "exit_code": 1,
+      "duration_seconds": 0.15,
+      "raw_alert_count": 4,
+      "files_scanned_count": 1,
+      "error": null,
+      "notes": []
+    },
+    {
+      "name": "semgrep",
+      "status": "completed",
+      "version": "1.189.0",
+      "command": "semgrep scan --json --quiet --metrics=off --disable-version-check --no-git-ignore --config security_agent/semgrep_rules.yml app.py",
+      "exit_code": 0,
+      "duration_seconds": 1.98,
+      "raw_alert_count": 4,
+      "files_scanned_count": 1,
+      "error": null,
+      "notes": []
+    }
+  ],
+  "skipped_analysis": [],
+  "findings": [
+    {
+      "id": "SR-001",
+      "fingerprint": "d388d55bb49e",
+      "title": "Possible OS command injection",
+      "category": "command_injection",
+      "file": "app.py",
+      "line_start": 13,
+      "line_end": 13,
+      "severity": "Critical",
+      "severity_rationale": "Typical impact of this category is Critical; the code context supports that the issue may be exploitable.",
+      "confidence": "High",
+      "confidence_rationale": "Confidence in the finding being real: High - 2 different scanners agree (bandit, semgrep); source-code context provides concrete supporting evidence; a scanner rated its own confidence as high.",
+      "cwe": [
+        "CWE-78"
+      ],
+      "stride": [
+        {
+          "category": "Tampering",
+          "reason": "Injected shell commands can change files, data or configuration on the server."
+        },
+        {
+          "category": "Information Disclosure",
+          "reason": "Commands can read secrets, source code, the database and environment variables."
+        },
+        {
+          "category": "Elevation of Privilege",
+          "reason": "Commands run with the privileges of the web application, giving the attacker code execution on the host."
+        },
+        {
+          "category": "Denial of Service",
+          "reason": "Commands can stop services or exhaust resources."
+        }
+      ],
+      "validation": {
+        "status": "likely_actionable",
+        "label": "Likely actionable (needs human confirmation)",
+        "explanation": "User-controlled variable(s) ['name'] reach the statement. No effective sanitization was detected.",
+        "checks": [
+          "Code location: function 'user' (HTTP route handler).",
+          "Dangerous call 'call': first argument classified as dynamic formatted (shell=True).",
+          "Variable(s) ['name'] (derived from request data or route parameters) are used in the statement."
+        ]
+      },
+      "evidence": {
+        "scanner_alerts": [
+          {
+            "scanner": "bandit",
+            "rule_id": "B602",
+            "title": "subprocess popen with shell equals true",
+            "message": "subprocess call with shell=True identified, security issue.",
+            "file": "app.py",
+            "line": 13,
+            "end_line": 13,
+            "severity": "high",
+            "confidence": "high",
+            "cwe": [
+              "CWE-78"
+            ],
+            "signature": "43081b295efd5d90"
+          },
+          {
+            "scanner": "semgrep",
+            "rule_id": "cr-command-injection-shell",
+            "title": "cr command injection shell",
+            "message": "OS command executed through a shell with a non-constant command string. Use subprocess with an argument list and shell=False.",
+            "file": "app.py",
+            "line": 13,
+            "end_line": 13,
+            "severity": "high",
+            "confidence": "high",
+            "cwe": [
+              "CWE-78"
+            ],
+            "signature": "40582a11270b3b64"
+          }
+        ],
+        "code_context": [
+          {
+            "line": 8,
+            "text": "@app.route(\"/user\")",
+            "flagged": false,
+            "changed": true
+          },
+          {
+            "line": 9,
+            "text": "def user():",
+            "flagged": false,
+            "changed": true
+          },
+          {
+            "line": 10,
+            "text": "    name = request.args.get(\"name\")",
+            "flagged": false,
+            "changed": true
+          },
+          {
+            "line": 11,
+            "text": "    conn = sqlite3.connect(\"db.sqlite\")",
+            "flagged": false,
+            "changed": true
+          },
+          {
+            "line": 12,
+            "text": "    conn.execute(\"SELECT * FROM users WHERE name='%s'\" % name)",
+            "flagged": false,
+            "changed": true
+          },
+          {
+            "line": 13,
+            "text": "    subprocess.call(\"ls \" + name, shell=True)",
+            "flagged": true,
+            "changed": true
+          },
+          {
+            "line": 14,
+            "text": "    return hashlib.md5(name.encode()).hexdigest()",
+            "flagged": false,
+            "changed": true
+          }
+        ]
+      },
+      "explanation": "2 scanner alert(s) from bandit, semgrep point at app.py:13 (bandit:B602, semgrep:cr-command-injection-shell). Scanner message: subprocess call with shell=True identified, security issue.",
+      "potential_impact": "Remote code execution on the CyberRange server: full compromise of the platform, challenge files, flags and database.",
+      "recommended_remediation": "Avoid shell=True/os.system; call subprocess with an argument list and shell=False, validate input against an allow-list, or use a Python library instead of a command.",
+      "related_findings": [],
+      "human_review": {
+        "status": "Pending human review",
+        "reviewer": null,
+        "decision": null
+      }
+    },
+    {
+      "id": "SR-002",
+      "fingerprint": "e58989c1b8b7",
+      "title": "Possible SQL injection (dynamically built query)",
+      "category": "sql_injection",
+      "file": "app.py",
+      "line_start": 12,
+      "line_end": 12,
+      "severity": "High",
+      "severity_rationale": "Typical impact of this category is High; the code context supports that the issue may be exploitable.",
+      "confidence": "High",
+      "confidence_rationale": "Confidence in the finding being real: High - 2 different scanners agree (bandit, semgrep); source-code context provides concrete supporting evidence; a scanner rated its own confidence as high.",
+      "cwe": [
+        "CWE-89"
+      ],
+      "stride": [
+        {
+          "category": "Tampering",
+          "reason": "A attacker-controlled SQL fragment can modify or delete data such as users, scores or challenge records."
+        },
+        {
+          "category": "Information Disclosure",
+          "reason": "Injected SQL can read data the user must not see (password hashes, challenge flags, other teams' submissions)."
+        },
+        {
+          "category": "Elevation of Privilege",
+          "reason": "SQL injection in login/lookup queries can bypass authentication or change a role to admin."
+        }
+      ],
+      "validation": {
+        "status": "likely_actionable",
+        "label": "Likely actionable (needs human confirmation)",
+        "explanation": "User-controlled variable(s) ['name'] reach the statement. No effective sanitization was detected.",
+        "checks": [
+          "Code location: function 'user' (HTTP route handler).",
+          "Dangerous call 'execute': first argument classified as dynamic formatted.",
+          "Variable(s) ['name'] (derived from request data or route parameters) are used in the statement."
+        ]
+      },
+      "evidence": {
+        "scanner_alerts": [
+          {
+            "scanner": "bandit",
+            "rule_id": "B608",
+            "title": "hardcoded sql expressions",
+            "message": "Possible SQL injection vector through string-based query construction.",
+            "file": "app.py",
+            "line": 12,
+            "end_line": 12,
+            "severity": "medium",
+            "confidence": "medium",
+            "cwe": [
+              "CWE-89"
+            ],
+            "signature": "5800890122b2dd3d"
+          },
+          {
+            "scanner": "semgrep",
+            "rule_id": "cr-sql-injection-formatted-query",
+            "title": "cr sql injection formatted query",
+            "message": "SQL query is built with string formatting/concatenation and passed to execute(). Use parameterized queries (placeholders) instead.",
+            "file": "app.py",
+            "line": 12,
+            "end_line": 12,
+            "severity": "high",
+            "confidence": "high",
+            "cwe": [
+              "CWE-89"
+            ],
+            "signature": "2d4fd974b68ddc09"
+          },
+          {
+            "scanner": "semgrep",
+            "rule_id": "cr-sql-injection-request-to-execute",
+            "title": "cr sql injection request to execute",
+            "message": "Request data flows into a SQL execute() call (taint analysis). Verify the query is parameterized.",
+            "file": "app.py",
+            "line": 12,
+            "end_line": 12,
+            "severity": "high",
+            "confidence": "medium",
+            "cwe": [
+              "CWE-89"
+            ],
+            "signature": "5dec853ea352773e"
+          }
+        ],
+        "code_context": [
+          {
+            "line": 7,
+            "text": "import sqlite3, subprocess, hashlib",
+            "flagged": false,
+            "changed": true
+          },
+          {
+            "line": 8,
+            "text": "@app.route(\"/user\")",
+            "flagged": false,
+            "changed": true
+          },
+          {
+            "line": 9,
+            "text": "def user():",
+            "flagged": false,
+            "changed": true
+          },
+          {
+            "line": 10,
+            "text": "    name = request.args.get(\"name\")",
+            "flagged": false,
+            "changed": true
+          },
+          {
+            "line": 11,
+            "text": "    conn = sqlite3.connect(\"db.sqlite\")",
+            "flagged": false,
+            "changed": true
+          },
+          {
+            "line": 12,
+            "text": "    conn.execute(\"SELECT * FROM users WHERE name='%s'\" % name)",
+            "flagged": true,
+            "changed": true
+          },
+          {
+            "line": 13,
+            "text": "    subprocess.call(\"ls \" + name, shell=True)",
+            "flagged": false,
+            "changed": true
+          },
+          {
+            "line": 14,
+            "text": "    return hashlib.md5(name.encode()).hexdigest()",
+            "flagged": false,
+            "changed": true
+          }
+        ]
+      },
+      "explanation": "3 scanner alert(s) from bandit, semgrep point at app.py:12 (bandit:B608, semgrep:cr-sql-injection-formatted-query, semgrep:cr-sql-injection-request-to-execute). Scanner message: Possible SQL injection vector through string-based query construction.",
+      "potential_impact": "An attacker could read or alter the database (accounts, flags, scores) and possibly gain administrator access.",
+      "recommended_remediation": "Use parameterized queries (placeholders such as '?' with a parameter tuple) or the ORM; never build SQL with f-strings, '+', '%' or str.format().",
+      "related_findings": [],
+      "human_review": {
+        "status": "Pending human review",
+        "reviewer": null,
+        "decision": null
+      }
+    },
+    {
+      "id": "SR-003",
+      "fingerprint": "4ba19664234c",
+      "title": "Weak cryptographic primitive",
+      "category": "weak_crypto",
+      "file": "app.py",
+      "line_start": 14,
+      "line_end": 14,
+      "severity": "Medium",
+      "severity_rationale": "Typical impact of this category is Medium; validation was uncertain so the base level is kept.",
+      "confidence": "Medium",
+      "confidence_rationale": "Confidence in the finding being real: Medium - 2 different scanners agree (bandit, semgrep); a scanner rated its own confidence as high; capped at Medium because validation was uncertain.",
+      "cwe": [
+        "CWE-327"
+      ],
+      "stride": [
+        {
+          "category": "Information Disclosure",
+          "reason": "Fast/broken hashes let attackers recover passwords or secrets from leaked data."
+        },
+        {
+          "category": "Spoofing",
+          "reason": "Collisions/forgeable tokens allow impersonation."
+        }
+      ],
+      "validation": {
+        "status": "uncertain",
+        "label": "Uncertain (needs human investigation)",
+        "explanation": "A weak algorithm is used, but nothing shows it protects a security-sensitive value.",
+        "checks": [
+          "Code location: function 'user' (HTTP route handler).",
+          "No security-related terms found near the call (could be a checksum or cache key)."
+        ]
+      },
+      "evidence": {
+        "scanner_alerts": [
+          {
+            "scanner": "bandit",
+            "rule_id": "B324",
+            "title": "hashlib",
+            "message": "Use of weak MD5 hash for security. Consider usedforsecurity=False",
+            "file": "app.py",
+            "line": 14,
+            "end_line": 14,
+            "severity": "high",
+            "confidence": "high",
+            "cwe": [
+              "CWE-327"
+            ],
+            "signature": "be724e43cf0e6c1e"
+          },
+          {
+            "scanner": "semgrep",
+            "rule_id": "cr-weak-hash-md5-sha1",
+            "title": "cr weak hash md5 sha1",
+            "message": "MD5/SHA-1 are weak hashes. Do not use them for passwords, tokens or flags; use bcrypt/argon2/scrypt (passwords) or SHA-256+.",
+            "file": "app.py",
+            "line": 14,
+            "end_line": 14,
+            "severity": "medium",
+            "confidence": "high",
+            "cwe": [
+              "CWE-327"
+            ],
+            "signature": "fd7b78d4bab265c1"
+          }
+        ],
+        "code_context": [
+          {
+            "line": 9,
+            "text": "def user():",
+            "flagged": false,
+            "changed": true
+          },
+          {
+            "line": 10,
+            "text": "    name = request.args.get(\"name\")",
+            "flagged": false,
+            "changed": true
+          },
+          {
+            "line": 11,
+            "text": "    conn = sqlite3.connect(\"db.sqlite\")",
+            "flagged": false,
+            "changed": true
+          },
+          {
+            "line": 12,
+            "text": "    conn.execute(\"SELECT * FROM users WHERE name='%s'\" % name)",
+            "flagged": false,
+            "changed": true
+          },
+          {
+            "line": 13,
+            "text": "    subprocess.call(\"ls \" + name, shell=True)",
+            "flagged": false,
+            "changed": true
+          },
+          {
+            "line": 14,
+            "text": "    return hashlib.md5(name.encode()).hexdigest()",
+            "flagged": true,
+            "changed": true
+          }
+        ]
+      },
+      "explanation": "2 scanner alert(s) from bandit, semgrep point at app.py:14 (bandit:B324, semgrep:cr-weak-hash-md5-sha1). Scanner message: Use of weak MD5 hash for security. Consider usedforsecurity=False",
+      "potential_impact": "Credentials, flags or tokens protected with weak algorithms can be recovered or forged.",
+      "recommended_remediation": "Use bcrypt/scrypt/argon2 (werkzeug.security) for passwords, SHA-256+ or HMAC for integrity, and the secrets module for tokens.",
+      "related_findings": [],
+      "human_review": {
+        "status": "Pending human review",
+        "reviewer": null,
+        "decision": null
+      }
+    },
+    {
+      "id": "SR-004",
+      "fingerprint": "857cb0103e56",
+      "title": "Import of a module that needs careful use",
+      "category": "risky_import",
+      "file": "app.py",
+      "line_start": 7,
+      "line_end": 7,
+      "severity": "Informational",
+      "severity_rationale": "Typical impact of this category would be Informational, but the agent judged the alert a likely false positive, so it is listed as Informational.",
+      "confidence": "Low",
+      "confidence_rationale": "Confidence that this is a real issue is Low because the agent judged it a likely false positive.",
+      "cwe": [
+        "CWE-78"
+      ],
+      "stride": [
+        {
+          "category": "Not mapped",
+          "reason": "No direct STRIDE threat could be derived for this alert; a human should decide whether one applies."
+        }
+      ],
+      "validation": {
+        "status": "likely_false_positive",
+        "label": "Likely false positive (needs human confirmation)",
+        "explanation": "An import alone is not a vulnerability. Any real risk would appear as a call-level finding.",
+        "checks": [
+          "Code location: module level.",
+          "The alert refers to an import statement only."
+        ]
+      },
+      "evidence": {
+        "scanner_alerts": [
+          {
+            "scanner": "bandit",
+            "rule_id": "B404",
+            "title": "blacklist",
+            "message": "Consider possible security implications associated with the subprocess module.",
+            "file": "app.py",
+            "line": 7,
+            "end_line": 7,
+            "severity": "low",
+            "confidence": "high",
+            "cwe": [
+              "CWE-78"
+            ],
+            "signature": "c8164c6702424dab"
+          }
+        ],
+        "code_context": [
+          {
+            "line": 2,
+            "text": "app = Flask(__name__)",
+            "flagged": false,
+            "changed": false
+          },
+          {
+            "line": 3,
+            "text": "@app.route(\"/\")",
+            "flagged": false,
+            "changed": false
+          },
+          {
+            "line": 4,
+            "text": "def home():",
+            "flagged": false,
+            "changed": false
+          },
+          {
+            "line": 5,
+            "text": "    return \"ok\"",
+            "flagged": false,
+            "changed": false
+          },
+          {
+            "line": 6,
+            "text": "",
+            "flagged": false,
+            "changed": true
+          },
+          {
+            "line": 7,
+            "text": "import sqlite3, subprocess, hashlib",
+            "flagged": true,
+            "changed": true
+          },
+          {
+            "line": 8,
+            "text": "@app.route(\"/user\")",
+            "flagged": false,
+            "changed": true
+          },
+          {
+            "line": 9,
+            "text": "def user():",
+            "flagged": false,
+            "changed": true
+          },
+          {
+            "line": 10,
+            "text": "    name = request.args.get(\"name\")",
+            "flagged": false,
+            "changed": true
+          },
+          {
+            "line": 11,
+            "text": "    conn = sqlite3.connect(\"db.sqlite\")",
+            "flagged": false,
+            "changed": true
+          },
+          {
+            "line": 12,
+            "text": "    conn.execute(\"SELECT * FROM users WHERE name='%s'\" % name)",
+            "flagged": false,
+            "changed": true
+          }
+        ]
+      },
+      "explanation": "1 scanner alert(s) from bandit point at app.py:7 (bandit:B404). Scanner message: Consider possible security implications associated with the subprocess module.",
+      "potential_impact": "An import alone has no direct security impact.",
+      "recommended_remediation": "Review how the imported module is used; see call-level findings for the same file.",
+      "related_findings": [],
+      "human_review": {
+        "status": "Pending human review",
+        "reviewer": null,
+        "decision": null
+      }
+    }
+  ],
+  "false_positive_suppressions": [],
+  "invalid_false_positive_entries": [],
+  "filtered_out_alerts": [],
+  "warnings": [],
+  "limitations": [
+    "This is an automated aid for human reviewers. Scanner alerts and the agent's decisions are NOT proof of a vulnerability; every finding needs human review.",
+    "Contextual validation is rule-based contextual analysis (no LLM): Python AST and regular-expression heuristics over the surrounding source code. No AI/LLM model was used.",
+    "Only files changed in the diff are scanned, and only alerts on added/modified lines are reported. Vulnerabilities caused by unchanged code interacting with the change may be missed.",
+    "Bandit analyzes Python files only; the bundled Semgrep rules target Python. Templates, JavaScript, configuration and dependencies (no pip-audit) are not analyzed in depth.",
+    "Data-flow analysis is limited to a single function (agent) and a single file (Semgrep taint mode). Cross-file and cross-request flows are not tracked.",
+    "Scanners read the files in the working tree. The head revision must be checked out for revision-based reviews.",
+    "No dynamic testing is performed; exploitability is not demonstrated. Severity reflects potential impact, not proven risk."
+  ]
+}

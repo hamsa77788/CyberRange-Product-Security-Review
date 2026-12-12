@@ -1,0 +1,6 @@
+# Reproducible security scanner versions used by the project workflow
+bandit==1.9.4
+semgrep==1.189.0
+
+# Agent test runner (compatible with current supported Python versions)
+pytest>=8.3,<10
