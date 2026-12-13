@@ -1,6 +1,7 @@
 import os, sqlite3
 from functools import wraps
 from flask import Flask, g, request, session, redirect, url_for, flash, jsonify, abort, send_file, render_template_string, current_app, send_from_directory
+from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
 
 app = Flask(__name__)
@@ -8,6 +9,8 @@ app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "cyberrange-dev-secret-c
 app.config["DATABASE"] = os.path.join(app.root_path, "instance", "cyberrange.sqlite")
 app.config["UPLOAD_FOLDER"] = os.path.join(app.root_path, "instance", "uploads")
 os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
+app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024  # 5 MB
+ALLOWED_EXTENSIONS = {"txt", "pdf", "zip", "png", "jpg"}
 
 LAYOUT = """
 <!doctype html><html><head><title>CyberRange CTF</title>
@@ -289,7 +292,10 @@ def new_challenge():
     if request.method=="POST":
         f=request.files.get("file"); filename=None
         if f and f.filename:
-            filename=f.filename
+            filename=secure_filename(f.filename)
+            ext=filename.rsplit(".",1)[-1].lower() if "." in filename else ""
+            if not filename or ext not in ALLOWED_EXTENSIONS:
+                flash("File type not allowed."); return redirect("/manage/new")
             f.save(os.path.join(app.config["UPLOAD_FOLDER"],filename))
         db().execute("""INSERT INTO challenges(competition_id,title,category,description,points,flag_hash,hint,file_name,is_published)
           VALUES(1,?,?,?,?,?,?,?,1)""",
