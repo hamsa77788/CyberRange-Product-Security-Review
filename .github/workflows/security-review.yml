@@ -5,24 +5,34 @@ on:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review, labeled]
 
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "Pull Request number to scan"
+        required: true
+        type: string
+
 permissions:
   contents: read
 
 concurrency:
-  group: security-review-${{ github.event.pull_request.number }}
+  group: security-review-${{ github.event.pull_request.number || inputs.pr_number }}
   cancel-in-progress: true
 
 jobs:
   security-review:
     name: Review changed application code
-    if: github.event.action != 'labeled' || github.event.label.name == 'run-security-review'
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.action != 'labeled' ||
+      github.event.label.name == 'run-security-review'
     runs-on: ubuntu-latest
 
     steps:
-      - name: Check out security agent from base branch
+      - name: Check out security agent from main
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.base_ref }}
+          ref: main
           path: security-agent-source
           fetch-depth: 0
           persist-credentials: false
@@ -30,7 +40,7 @@ jobs:
       - name: Check out PR head
         uses: actions/checkout@v4
         with:
-          ref: refs/pull/${{ github.event.pull_request.number }}/head
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/pull/{0}/head', inputs.pr_number) || format('refs/pull/{0}/head', github.event.pull_request.number) }}
           path: pr
           fetch-depth: 0
           persist-credentials: false
@@ -53,7 +63,7 @@ jobs:
         run: |
           python -m security_agent.main \
             --repo pr \
-            --base "origin/${{ github.base_ref }}" \
+            --base origin/main \
             --head HEAD \
             --output-dir pr/security_reports \
             --exclude "security_agent/**" \
